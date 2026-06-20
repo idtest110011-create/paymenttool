@@ -1,0 +1,934 @@
+cat > /mnt/user-data/outputs/payment-entry-tool.html << 'HTMLEOF'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Payment Entry Tool — Ashfaq Raien</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --navy:#0F2A4A; --navy2:#16385E; --blue:#2563EB;
+  --bg:#F0F4F8; --bg2:#E4EAF1; --surface:#FFFFFF;
+  --ink:#0F1E33; --mid:#5B6B7F; --light:#94A3B8; --border:#DDE3EC;
+  --green:#16A34A; --green-bg:rgba(22,163,74,.09);
+  --amber:#B45309; --amber-bg:rgba(180,83,9,.09);
+  --red:#DC2626; --red-bg:rgba(220,38,38,.08);
+  --font:'Plus Jakarta Sans',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+body{background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;padding:0}
+
+/* ── TOP NAV ── */
+.topbar{
+  background:var(--navy);
+  padding:0 2.5rem;
+  height:62px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:200;
+  box-shadow:0 2px 16px rgba(15,42,74,.25);
+}
+.tb-left{display:flex;align-items:center;gap:.85rem}
+.tb-mark{
+  width:38px;height:38px;border-radius:9px;
+  background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.18);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font);font-weight:800;font-size:.95rem;color:#fff;
+}
+.tb-name{font-family:var(--font);font-weight:800;font-size:1rem;color:#fff;letter-spacing:-.01em}
+.tb-role{font-size:.72rem;color:rgba(255,255,255,.5);margin-top:1px}
+.tb-center{
+  font-family:var(--font);font-size:.92rem;font-weight:700;
+  color:rgba(255,255,255,.9);letter-spacing:-.01em;
+}
+.tb-right{display:flex;align-items:center;gap:.6rem}
+.tb-status{
+  display:flex;align-items:center;gap:.5rem;
+  font-size:.72rem;color:rgba(255,255,255,.45);
+  font-family:var(--mono);
+}
+.tb-dot{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 6px #22C55E}
+
+/* ── PAGE ── */
+.page{padding:2rem 2.5rem;max-width:1400px;margin:0 auto}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2rem}
+.sc{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:1.25rem 1.5rem;
+  border-top:3px solid transparent;
+  transition:box-shadow .2s;
+}
+.sc:nth-child(1){border-top-color:var(--navy)}
+.sc:nth-child(2){border-top-color:var(--blue)}
+.sc:nth-child(3){border-top-color:var(--green)}
+.sc:nth-child(4){border-top-color:var(--amber)}
+.sc:hover{box-shadow:0 6px 20px -6px rgba(15,42,74,.12)}
+.sc-lbl{font-size:.72rem;font-weight:600;color:var(--light);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.5rem}
+.sc-val{font-family:var(--font);font-size:1.65rem;font-weight:800;color:var(--ink);letter-spacing:-.02em;line-height:1}
+.sc-val.blue{color:var(--blue)}
+.sc-val.green{color:var(--green)}
+.sc-val.amber{color:var(--amber)}
+
+/* ── MAIN GRID ── */
+.grid{display:grid;grid-template-columns:360px 1fr;gap:1.5rem;align-items:start}
+
+/* ── FORM CARD ── */
+.form-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;overflow:hidden;
+  position:sticky;top:78px;
+}
+.fc-header{
+  background:var(--navy);
+  padding:1.3rem 1.6rem;
+  display:flex;align-items:center;gap:.75rem;
+}
+.fc-icon{
+  width:34px;height:34px;border-radius:8px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);
+  display:flex;align-items:center;justify-content:center;font-size:1rem;
+}
+.fc-title{font-family:var(--font);font-weight:700;font-size:.95rem;color:#fff}
+.fc-subtitle{font-size:.72rem;color:rgba(255,255,255,.5);margin-top:1px}
+.edit-pill{
+  margin-left:auto;font-size:.68rem;font-weight:700;
+  background:rgba(255,255,255,.12);color:rgba(255,255,255,.85);
+  padding:.22rem .7rem;border-radius:100px;
+  display:none;align-items:center;gap:.3rem;
+}
+.edit-pill.show{display:flex}
+
+.fc-body{padding:1.5rem}
+.form{display:flex;flex-direction:column;gap:1rem}
+.fg{display:flex;flex-direction:column;gap:.38rem}
+.fl{font-size:.79rem;font-weight:600;color:var(--ink);display:flex;align-items:center;justify-content:space-between}
+.fl-hint{font-size:.7rem;color:var(--light);font-weight:500}
+.fi,.fta{
+  padding:.75rem 1rem;
+  background:var(--bg2);border:1.5px solid var(--border);border-radius:10px;
+  color:var(--ink);font-family:'Inter',sans-serif;font-size:.88rem;
+  outline:none;width:100%;transition:border-color .18s,background .18s;
+}
+.fi:focus,.fta:focus{border-color:var(--blue);background:var(--surface)}
+.fi::placeholder,.fta::placeholder{color:var(--light)}
+.fta{resize:vertical;min-height:60px}
+
+/* Payment toggle */
+.tog{display:flex;gap:.5rem}
+.tog-btn{
+  flex:1;padding:.72rem .5rem;
+  background:var(--bg2);border:1.5px solid var(--border);border-radius:10px;
+  font-size:.85rem;font-weight:600;color:var(--mid);
+  cursor:pointer;transition:all .15s;text-align:center;user-select:none;
+  display:flex;align-items:center;justify-content:center;gap:.4rem;
+}
+.tog-btn input{display:none}
+.tog-btn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tog-btn:hover:not(.on){border-color:var(--blue);color:var(--blue)}
+
+.chq-row{display:none}
+.chq-row.show{display:flex}
+
+.ferr{
+  font-size:.78rem;color:var(--red);
+  background:var(--red-bg);padding:.6rem .85rem;border-radius:8px;
+  display:none;align-items:center;gap:.4rem;font-weight:500;
+}
+.ferr.show{display:flex}
+
+.btn-row{display:flex;gap:.6rem;margin-top:.3rem}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+  font-size:.88rem;font-weight:700;padding:.78rem 1.3rem;
+  border-radius:10px;border:none;cursor:pointer;
+  transition:background .18s,transform .12s,box-shadow .18s;
+  font-family:'Inter',sans-serif;white-space:nowrap;
+}
+.btn-add{flex:1;background:var(--navy);color:#fff}
+.btn-add:hover{background:var(--navy2);transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,42,74,.2)}
+.btn-cancel{background:var(--bg2);color:var(--mid);border:1.5px solid var(--border);display:none}
+.btn-cancel:hover{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-export{background:var(--green);color:#fff}
+.btn-export:hover{background:#15803D;transform:translateY(-1px);box-shadow:0 6px 18px rgba(22,163,74,.2)}
+.btn-danger{background:transparent;color:var(--red);border:1.5px solid var(--red-bg)}
+.btn-danger:hover{background:var(--red-bg)}
+.btn-sm{padding:.55rem 1rem;font-size:.8rem}
+
+/* ── divider ── */
+.divider{height:1px;background:var(--border);margin:1.3rem 0}
+
+/* import */
+.import-section{}
+.import-title{
+  font-family:var(--font);font-size:.85rem;font-weight:700;
+  color:var(--ink);margin-bottom:.8rem;
+  display:flex;align-items:center;gap:.5rem;
+}
+.drop-zone{
+  border:1.5px dashed var(--border);border-radius:10px;
+  padding:1.1rem;text-align:center;background:var(--bg2);
+  transition:border-color .2s,background .2s;cursor:pointer;
+}
+.drop-zone.over{border-color:var(--blue);background:rgba(37,99,235,.04)}
+.drop-zone p{font-size:.78rem;color:var(--light);line-height:1.6;margin-bottom:.7rem}
+.drop-zone input{display:none}
+
+/* ── TABLE PANEL ── */
+.table-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.tp-header{
+  padding:1.2rem 1.5rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.8rem;
+}
+.tp-left{display:flex;align-items:center;gap:.7rem}
+.tp-title{font-family:var(--font);font-size:1rem;font-weight:700;color:var(--ink)}
+.tp-count{
+  font-size:.75rem;font-weight:700;color:var(--mid);
+  background:var(--bg2);padding:.28rem .75rem;border-radius:100px;
+}
+.tp-filters{display:flex;gap:.6rem;flex-wrap:wrap}
+.f-inp{
+  padding:.48rem .85rem;font-size:.8rem;
+  background:var(--bg2);border:1.5px solid var(--border);
+  border-radius:8px;color:var(--ink);outline:none;
+}
+.f-inp:focus{border-color:var(--blue);background:var(--surface)}
+.f-inp[type=text]{width:170px}
+
+/* table */
+.t-scroll{overflow-x:auto;max-height:580px}
+table{width:100%;border-collapse:collapse}
+thead{position:sticky;top:0;z-index:5}
+th{
+  font-size:.72rem;font-weight:700;color:var(--mid);
+  text-transform:uppercase;letter-spacing:.06em;
+  text-align:left;padding:.85rem 1.1rem;
+  background:var(--bg2);border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+td{
+  padding:.85rem 1.1rem;font-size:.84rem;color:var(--ink);
+  border-bottom:1px solid var(--border);vertical-align:middle;
+}
+tbody tr{transition:background .12s}
+tbody tr:hover{background:#F7FAFF}
+tbody tr.active-edit{background:rgba(37,99,235,.05);box-shadow:inset 3px 0 0 var(--blue)}
+tbody tr:last-child td{border-bottom:none}
+
+.td-date{font-family:var(--mono);font-size:.78rem;color:var(--mid);white-space:nowrap}
+.td-co{font-weight:700;color:var(--navy)}
+.td-amt{font-family:var(--mono);font-weight:700;font-size:.85rem;white-space:nowrap;color:var(--ink)}
+.td-desc{color:var(--mid);max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;font-weight:700;padding:.25rem .65rem;border-radius:100px;white-space:nowrap}
+.pill-cash{background:var(--green-bg);color:var(--green)}
+.pill-chq{background:var(--amber-bg);color:var(--amber)}
+.td-chq{font-family:var(--mono);font-size:.78rem;color:var(--mid)}
+
+.row-acts{display:flex;gap:.3rem;justify-content:flex-end}
+.ra{
+  width:30px;height:30px;border-radius:8px;border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.88rem;background:transparent;color:var(--light);
+  transition:background .15s,color .15s;
+}
+.ra.edit-btn:hover{background:rgba(37,99,235,.08);color:var(--blue)}
+.ra.del-btn:hover{background:var(--red-bg);color:var(--red)}
+
+.empty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:4rem 2rem;text-align:center;
+}
+.empty-ico{font-size:2.8rem;margin-bottom:1rem;opacity:.3}
+.empty-t{font-family:var(--font);font-weight:700;color:var(--ink);margin-bottom:.4rem}
+.empty-s{font-size:.84rem;color:var(--light);max-width:300px;line-height:1.6}
+
+/* footer */
+.footer{
+  padding:2rem 2.5rem 1.5rem;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.8rem;
+  border-top:1px solid var(--border);margin-top:2rem;
+}
+.foot-l{font-family:var(--font);font-size:.8rem;font-weight:700;color:var(--mid)}
+.foot-l span{color:var(--navy)}
+.foot-r{font-size:.75rem;color:var(--light)}
+
+/* toast */
+.toast{
+  position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;
+  background:var(--navy);color:#fff;
+  padding:.88rem 1.4rem;border-radius:11px;
+  font-size:.86rem;font-weight:600;
+  display:flex;align-items:center;gap:.6rem;
+  box-shadow:0 12px 32px rgba(15,42,74,.28);
+  transform:translateY(80px);opacity:0;
+  transition:transform .35s var(--ease),opacity .35s var(--ease);
+  max-width:340px;
+}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.err{background:var(--red)}
+.toast-ico{font-size:1.05rem;flex-shrink:0}
+
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.form-card{position:static}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.page{padding:1.2rem 1rem}.topbar{padding:0 1rem}.stats{grid-template-columns:1fr 1fr}.tb-center{display:none}.tp-filters{flex-direction:column}.f-inp[type=text]{width:100%}}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="tb-left">
+    <div class="tb-mark">AR</div>
+    <div>
+      <div class="tb-name">Ashfaq Raien</div>
+      <div class="tb-role">Payment Records System</div>
+    </div>
+  </div>
+  <div class="tb-center">Payment Entry Tool</div>
+  <div class="tb-right">
+    <div class="tb-status">
+      <span class="tb-dot"></span> Local — no data uploaded
+    </div>
+  </div>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="sc"><div class="sc-lbl">Total Entries</div><div class="sc-val" id="sCount">0</div></div>
+    <div class="sc"><div class="sc-lbl">Companies</div><div class="sc-val blue" id="sComp">0</div></div>
+    <div class="sc"><div class="sc-lbl">Total Amount (AED)</div><div class="sc-val green" id="sTotal">0.00</div></div>
+    <div class="sc"><div class="sc-lbl">Cash / Cheque</div><div class="sc-val amber" id="sSplit" style="font-size:1.25rem">0 / 0</div></div>
+  </div>
+
+  <div class="grid">
+
+    <!-- FORM -->
+    <div class="form-card">
+      <div class="fc-header">
+        <div class="fc-icon">✏️</div>
+        <div>
+          <div class="fc-title" id="formTitle">Add New Entry</div>
+          <div class="fc-subtitle">Fill in all fields and click Add</div>
+        </div>
+        <div class="edit-pill" id="editPill">✎ Editing row</div>
+      </div>
+      <div class="fc-body">
+        <div class="ferr" id="ferr">⚠️ <span id="ferrTxt"></span></div>
+        <form class="form" id="mainForm" onsubmit="return false">
+
+          <div class="fg">
+            <label class="fl">Date</label>
+            <input type="date" class="fi" id="fDate" required>
+          </div>
+
+          <div class="fg">
+            <label class="fl">Company Name <span class="fl-hint">= Sheet name in Excel</span></label>
+            <input type="text" class="fi" id="fCo" placeholder="e.g. ARMAN ALI REZA IRAVANI TR LLC" required>
+          </div>
+
+          <div class="fg">
+            <label class="fl">Paid Amount (AED)</label>
+            <input type="number" class="fi" id="fAmt" placeholder="0.00" step="0.01" min="0.01" required>
+          </div>
+
+          <div class="fg">
+            <label class="fl">Payment Type</label>
+            <div class="tog">
+              <label class="tog-btn on" data-v="CASH">
+                <input type="radio" name="ptype" value="CASH" checked> 💵 Cash
+              </label>
+              <label class="tog-btn" data-v="CHEQUE">
+                <input type="radio" name="ptype" value="CHEQUE"> 🏦 Cheque
+              </label>
+            </div>
+          </div>
+
+          <div class="fg chq-row" id="chqRow">
+            <label class="fl">Cheque Number <span class="fl-hint">optional</span></label>
+            <input type="text" class="fi" id="fChq" placeholder="e.g. 000211">
+          </div>
+
+          <div class="fg">
+            <label class="fl">Description <span class="fl-hint">optional</span></label>
+            <textarea class="fta" id="fDesc" placeholder="e.g. Against invoice #4521 / Salary etc."></textarea>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-cancel" id="cancelBtn" type="button">✕ Cancel</button>
+            <button class="btn btn-add" id="addBtn" type="submit">➕ Add Entry</button>
+          </div>
+        </form>
+
+        <div class="divider"></div>
+
+        <div class="import-section">
+          <div class="import-title">📥 Import from Excel</div>
+          <div class="drop-zone" id="dropZone">
+            <p>Drop your existing .xlsx file here or click below.<br>Each company sheet will be imported automatically.</p>
+            <label class="btn btn-sm" style="background:var(--bg2);color:var(--mid);border:1.5px solid var(--border);cursor:pointer">
+              Choose File <input type="file" id="fileInput" accept=".xlsx,.xls">
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div style="display:flex;gap:.6rem">
+          <button class="btn btn-export btn-sm" id="exportBtn" disabled style="flex:1">📊 Export to Excel</button>
+          <button class="btn btn-danger btn-sm" id="clearBtn">🗑️ Clear All</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-panel">
+      <div class="tp-header">
+        <div class="tp-left">
+          <div class="tp-title">📋 All Entries</div>
+          <span class="tp-count" id="tpCount">0 entries</span>
+        </div>
+        <div class="tp-filters">
+          <input type="text" class="f-inp" id="fSearch" placeholder="🔍  Search...">
+          <select class="f-inp" id="fCoFilter"><option value="">All Companies</option></select>
+          <select class="f-inp" id="fTypeFilter">
+            <option value="">All Types</option>
+            <option value="CASH">Cash</option>
+            <option value="CHEQUE">Cheque</option>
+          </select>
+        </div>
+      </div>
+      <div class="t-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Company Name</th>
+              <th>Paid Amount</th>
+              <th>Cash</th>
+              <th>Against CHQ No.</th>
+              <th>Description</th>
+              <th style="width:70px;text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="emptyState">
+          <div class="empty-ico">📭</div>
+          <div class="empty-t">No entries yet</div>
+          <div class="empty-s">Start adding payment records using the form, or import an existing Excel file.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div class="foot-l">Payment Entry Tool — <span>Ashfaq Raien</span></div>
+    <div class="foot-r">Data stays in your browser only. Export to save permanently.</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"><span class="toast-ico">✅</span><span id="toastMsg"></span></div>
+
+<script>
+/* ── STATE ── */
+let entries = [];
+let nextId = 1;
+let editId = null;
+
+const $ = id => document.getElementById(id);
+
+/* ── INIT ── */
+$('fDate').valueAsDate = new Date();
+
+/* ── PAYMENT TYPE TOGGLE ── */
+document.querySelectorAll('.tog-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tog-btn').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    btn.querySelector('input').checked = true;
+    const isChq = btn.dataset.v === 'CHEQUE';
+    $('chqRow').classList.toggle('show', isChq);
+    if (!isChq) $('fChq').value = '';
+  });
+});
+
+function setType(type) {
+  document.querySelectorAll('.tog-btn').forEach(btn => {
+    const active = btn.dataset.v === type;
+    btn.classList.toggle('on', active);
+    btn.querySelector('input').checked = active;
+  });
+  $('chqRow').classList.toggle('show', type === 'CHEQUE');
+}
+
+/* ── ADD / UPDATE ── */
+$('mainForm').addEventListener('submit', submitForm);
+$('addBtn').addEventListener('click', submitForm);
+
+function submitForm(e) {
+  if (e) e.preventDefault();
+  hideErr();
+
+  const date = $('fDate').value;
+  const co = $('fCo').value.trim();
+  const amt = parseFloat($('fAmt').value);
+  const type = document.querySelector('input[name="ptype"]:checked').value;
+  const chq = $('fChq').value.trim();
+  const desc = $('fDesc').value.trim();
+
+  if (!date) return showErr('Please select a date.');
+  if (!co) return showErr('Please enter a company name.');
+  if (isNaN(amt) || amt <= 0) return showErr('Please enter a valid amount greater than 0.');
+
+  if (editId !== null) {
+    const idx = entries.findIndex(e => e.id === editId);
+    if (idx !== -1) {
+      entries[idx] = { ...entries[idx], date, co, amt, type, chq: type === 'CHEQUE' ? chq : '', desc };
+    }
+    toast(`Entry updated — ${co}`);
+    cancelEdit();
+  } else {
+    entries.push({ id: nextId++, date, co, amt, type, chq: type === 'CHEQUE' ? chq : '', desc });
+    toast(`Entry added — ${co}`);
+    $('fCo').value = '';
+    $('fAmt').value = '';
+    $('fChq').value = '';
+    $('fDesc').value = '';
+    setType('CASH');
+    $('fCo').focus();
+  }
+  render();
+}
+
+/* ── EDIT ── */
+function editEntry(id) {
+  const e = entries.find(e => e.id === id);
+  if (!e) return;
+  editId = id;
+  $('fDate').value = e.date;
+  $('fCo').value = e.co;
+  $('fAmt').value = e.amt;
+  setType(e.type);
+  $('fChq').value = e.chq || '';
+  $('fDesc').value = e.desc || '';
+  $('formTitle').textContent = 'Edit Entry';
+  $('editPill').classList.add('show');
+  $('addBtn').innerHTML = '💾 Save Changes';
+  $('cancelBtn').style.display = 'flex';
+  hideErr();
+  render();
+  if (window.innerWidth <= 1100) document.querySelector('.form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('fCo').focus();
+}
+
+function cancelEdit() {
+  editId = null;
+  $('formTitle').textContent = 'Add New Entry';
+  $('editPill').classList.remove('show');
+  $('addBtn').innerHTML = '➕ Add Entry';
+  $('cancelBtn').style.display = 'none';
+  $('fCo').value = '';
+  $('fAmt').value = '';
+  $('fChq').value = '';
+  $('fDesc').value = '';
+  setType('CASH');
+  $('fDate').valueAsDate = new Date();
+  hideErr();
+  render();
+}
+
+$('cancelBtn').addEventListener('click', cancelEdit);
+
+/* ── DELETE ── */
+function delEntry(id) {
+  if (editId === id) cancelEdit();
+  entries = entries.filter(e => e.id !== id);
+  render();
+  toast('Entry deleted', true);
+}
+
+/* ── CLEAR ALL ── */
+$('clearBtn').addEventListener('click', () => {
+  if (!entries.length) return;
+  if (confirm(`Delete all ${entries.length} entries? This cannot be undone.`)) {
+    entries = [];
+    cancelEdit();
+    render();
+    toast('All entries cleared', true);
+  }
+});
+
+/* ── RENDER ── */
+function render() {
+  const companies = [...new Set(entries.map(e => e.co))].sort();
+  const curCoF = $('fCoFilter').value;
+  $('fCoFilter').innerHTML = '<option value="">All Companies</option>' +
+    companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if (companies.includes(curCoF)) $('fCoFilter').value = curCoF;
+
+  filter();
+  updateStats();
+  $('exportBtn').disabled = entries.length === 0;
+}
+
+function filter() {
+  const s = $('fSearch').value.toLowerCase();
+  const cf = $('fCoFilter').value;
+  const tf = $('fTypeFilter').value;
+
+  let list = entries.filter(e => {
+    if (cf && e.co !== cf) return false;
+    if (tf && e.type !== tf) return false;
+    if (s && !e.co.toLowerCase().includes(s) && !e.desc.toLowerCase().includes(s) && !e.chq.toLowerCase().includes(s)) return false;
+    return true;
+  }).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+  $('tpCount').textContent = `${list.length} ${list.length === 1 ? 'entry' : 'entries'}`;
+
+  if (!entries.length) {
+    $('emptyState').style.display = 'flex';
+    $('tbody').innerHTML = '';
+    return;
+  }
+  $('emptyState').style.display = 'none';
+
+  if (!list.length) {
+    $('tbody').innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--light);padding:2.5rem;font-size:.88rem">No entries match your filters.</td></tr>`;
+    return;
+  }
+
+  $('tbody').innerHTML = list.map(e => `
+    <tr class="${e.id === editId ? 'active-edit' : ''}">
+      <td class="td-date">${fmtDate(e.date)}</td>
+      <td class="td-co">${esc(e.co)}</td>
+      <td class="td-amt">AED ${fmtAmt(e.amt)}</td>
+      <td><span class="pill ${e.type === 'CASH' ? 'pill-cash' : 'pill-chq'}">${e.type === 'CASH' ? '💵 CASH' : '🏦 CHEQUE'}</span></td>
+      <td class="td-chq">${e.chq || '<span style="color:var(--light)">—</span>'}</td>
+      <td class="td-desc" title="${esc(e.desc)}">${e.desc || '<span style="color:var(--light)">—</span>'}</td>
+      <td>
+        <div class="row-acts">
+          <button class="ra edit-btn" onclick="editEntry(${e.id})" title="Edit">✎</button>
+          <button class="ra del-btn" onclick="delEntry(${e.id})" title="Delete">✕</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function updateStats() {
+  $('sCount').textContent = entries.length;
+  $('sComp').textContent = new Set(entries.map(e => e.co)).size;
+  const tot = entries.reduce((s, e) => s + e.amt, 0);
+  $('sTotal').textContent = fmtAmt(tot);
+  const cash = entries.filter(e => e.type === 'CASH').length;
+  const chq = entries.filter(e => e.type === 'CHEQUE').length;
+  $('sSplit').textContent = `${cash} / ${chq}`;
+}
+
+['fSearch', 'fCoFilter', 'fTypeFilter'].forEach(id => {
+  $(id).addEventListener('input', filter);
+  $(id).addEventListener('change', filter);
+});
+
+/* ── UTILS ── */
+function fmtDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+function fmtAmt(n) {
+  return Number(n).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = String(s || '');
+  return d.innerHTML;
+}
+function showErr(msg) { $('ferrTxt').textContent = msg; $('ferr').classList.add('show'); }
+function hideErr() { $('ferr').classList.remove('show'); }
+
+let toastTmr;
+function toast(msg, err = false) {
+  clearTimeout(toastTmr);
+  const t = $('toast');
+  $('toastMsg').textContent = msg;
+  t.querySelector('.toast-ico').textContent = err ? '🗑️' : '✅';
+  t.classList.remove('err');
+  if (err) t.classList.add('err');
+  t.classList.add('show');
+  toastTmr = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ══════════════════════════════════════════════════════════
+   EXPORT TO EXCEL
+   Format matches PAID_CASH_TO_COMPANYS.xlsx exactly:
+   Row 1: Company name merged A1:E1 (Amasis MT Pro 24 bold, centered)
+   Row 2: empty (height 48)
+   Row 3: Headers (Amasis MT Pro 13 bold, centered)
+           DATE | COMPANY NAME | PAID AMOUNT | CASH | AGAINST CHQ NO
+   Row 4+: Data (Aptos Narrow 11, centered)
+   + TOTAL row at end
+   Column widths: A=15.14 B=26.14 C=22.86 D=18.86 E=25.29
+   ══════════════════════════════════════════════════════════ */
+$('exportBtn').addEventListener('click', exportExcel);
+
+function exportExcel() {
+  if (!entries.length) return;
+
+  const wb = XLSX.utils.book_new();
+
+  // Group by company
+  const grouped = {};
+  entries.forEach(e => {
+    if (!grouped[e.co]) grouped[e.co] = [];
+    grouped[e.co].push(e);
+  });
+
+  const companies = Object.keys(grouped).sort();
+
+  /* ── Helper: navy fill / white text for header ── */
+  const navyFill = { patternType: 'solid', fgColor: { rgb: '0F2A4A' } };
+  const whiteTxt = { bold: true, color: { rgb: 'FFFFFF' }, name: 'Amasis MT Pro', sz: 13 };
+  const titleTxt = { bold: true, name: 'Amasis MT Pro', sz: 24 };
+  const dataTxt  = { name: 'Aptos Narrow', sz: 11 };
+  const totTxt   = { bold: true, name: 'Aptos Narrow', sz: 11 };
+  const ctr      = { horizontal: 'center', vertical: 'center' };
+
+  function makeCell(v, font, fill, align, numFmt) {
+    const c = { v, t: typeof v === 'number' ? 'n' : 's', s: {} };
+    if (font) c.s.font = font;
+    if (fill) c.s.fill = fill;
+    if (align) c.s.alignment = align;
+    if (numFmt) { c.s.numFmt = numFmt; c.z = numFmt; }
+    return c;
+  }
+
+  companies.forEach(company => {
+    const rows = grouped[company].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+    const total = rows.reduce((s, r) => s + r.amt, 0);
+
+    /* Build AOA with cell objects for styling */
+    const aoa = [];
+
+    /* Row 1 — Company title (will be merged A1:E2) */
+    aoa.push([
+      makeCell(company.toUpperCase(), titleTxt, null, ctr),
+      makeCell('', null, null, null),
+      makeCell('', null, null, null),
+      makeCell('', null, null, null),
+      makeCell('', null, null, null)
+    ]);
+
+    /* Row 2 — empty (part of merge) */
+    aoa.push([null, null, null, null, null]);
+
+    /* Row 3 — Headers */
+    aoa.push([
+      makeCell('DATE',            whiteTxt, navyFill, ctr),
+      makeCell('COMPANY NAME',    whiteTxt, navyFill, ctr),
+      makeCell('PAID AMOUNT',     whiteTxt, navyFill, ctr),
+      makeCell('CASH',            whiteTxt, navyFill, ctr),
+      makeCell('AGAINST CHQ NO', whiteTxt, navyFill, ctr)
+    ]);
+
+    /* Data rows */
+    rows.forEach(r => {
+      aoa.push([
+        makeCell(fmtDate(r.date), dataTxt, null, ctr),
+        makeCell(r.co,            dataTxt, null, ctr),
+        makeCell(r.amt,           dataTxt, null, ctr, '#,##0.00'),
+        makeCell(r.type,          dataTxt, null, ctr),
+        makeCell(r.chq || '',     dataTxt, null, ctr)
+      ]);
+    });
+
+    /* Empty separator row */
+    aoa.push([null, null, null, null, null]);
+
+    /* TOTAL row */
+    const totFill = { patternType: 'solid', fgColor: { rgb: 'EEF2F7' } };
+    aoa.push([
+      makeCell('', totTxt, totFill, ctr),
+      makeCell('TOTAL', totTxt, totFill, ctr),
+      makeCell(total, totTxt, totFill, ctr, '#,##0.00'),
+      makeCell('', totTxt, totFill, ctr),
+      makeCell('', totTxt, totFill, ctr)
+    ]);
+
+    /* Create worksheet */
+    const ws = XLSX.utils.aoa_to_sheet(aoa, { cellStyles: true });
+
+    /* Merge A1:E2 for company title */
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 1, c: 4 } }];
+
+    /* Row heights */
+    ws['!rows'] = [];
+    ws['!rows'][0] = { hpx: 64 };  // merged title row (rows 1+2 = 48 original)
+    ws['!rows'][1] = { hpx: 0 };   // hidden (part of merge)
+    ws['!rows'][2] = { hpx: 28 };  // header
+
+    /* Column widths — exactly matching original file */
+    ws['!cols'] = [
+      { wch: 15.14 },
+      { wch: 26.14 },
+      { wch: 22.86 },
+      { wch: 18.86 },
+      { wch: 25.29 }
+    ];
+
+    /* Sanitize sheet name (Excel: max 31 chars, no \ / ? * [ ] :) */
+    let shName = company.replace(/[\\\/\?\*\[\]\:]/g, '-').trim().slice(0, 31) || 'Sheet';
+    let final = shName, n = 1;
+    while (wb.SheetNames.includes(final)) { final = shName.slice(0, 29) + `_${n++}`; }
+
+    XLSX.utils.book_append_sheet(wb, ws, final);
+  });
+
+  /* ── SUMMARY SHEET (first) ── */
+  const sumAoa = [[
+    makeCell('COMPANY NAME', whiteTxt, navyFill, ctr),
+    makeCell('TOTAL ENTRIES', whiteTxt, navyFill, ctr),
+    makeCell('TOTAL AMOUNT (AED)', whiteTxt, navyFill, ctr),
+    makeCell('CASH', whiteTxt, navyFill, ctr),
+    makeCell('CHEQUE', whiteTxt, navyFill, ctr)
+  ]];
+  let grand = 0;
+  companies.forEach(co => {
+    const r = grouped[co];
+    const t = r.reduce((s, x) => s + x.amt, 0);
+    grand += t;
+    sumAoa.push([
+      makeCell(co, dataTxt, null, ctr),
+      makeCell(r.length, dataTxt, null, ctr),
+      makeCell(t, dataTxt, null, ctr, '#,##0.00'),
+      makeCell(r.filter(x => x.type === 'CASH').length, dataTxt, null, ctr),
+      makeCell(r.filter(x => x.type === 'CHEQUE').length, dataTxt, null, ctr)
+    ]);
+  });
+  const totFill2 = { patternType: 'solid', fgColor: { rgb: 'EEF2F7' } };
+  sumAoa.push([null, null, null, null, null]);
+  sumAoa.push([
+    makeCell('GRAND TOTAL', totTxt, totFill2, ctr),
+    makeCell(entries.length, totTxt, totFill2, ctr),
+    makeCell(grand, totTxt, totFill2, ctr, '#,##0.00'),
+    makeCell('', totTxt, totFill2, ctr),
+    makeCell('', totTxt, totFill2, ctr)
+  ]);
+  const sumWs = XLSX.utils.aoa_to_sheet(sumAoa, { cellStyles: true });
+  sumWs['!cols'] = [{ wch: 30 }, { wch: 14 }, { wch: 20 }, { wch: 12 }, { wch: 12 }];
+  sumWs['!rows'] = [{ hpx: 28 }];
+  XLSX.utils.book_append_sheet(wb, sumWs, 'SUMMARY');
+  wb.SheetNames.unshift(wb.SheetNames.pop());
+
+  const today = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `Payment_Records_${today}.xlsx`, { cellStyles: true });
+  toast(`✅ Exported ${entries.length} entries in ${companies.length} sheets`);
+}
+
+/* ══════════════════════════════════════════════════════
+   IMPORT FROM EXCEL
+   ══════════════════════════════════════════════════════ */
+function parseIsoDate(val) {
+  if (!val) return new Date().toISOString().slice(0, 10);
+  if (typeof val === 'number') {
+    const d = XLSX.SSF.parse_date_code(val);
+    return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+  }
+  const s = String(val).trim();
+  // DD/MM/YYYY
+  let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  // YYYY-MM-DD
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  const p = new Date(s);
+  return isNaN(p) ? new Date().toISOString().slice(0, 10) : p.toISOString().slice(0, 10);
+}
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: false });
+      let count = 0;
+      wb.SheetNames.forEach(sn => {
+        if (sn.toUpperCase() === 'SUMMARY') return;
+        const ws = wb.Sheets[sn];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        if (rows.length < 2) return;
+
+        /* find header row */
+        let hIdx = rows.findIndex(r => r.some(c => String(c).toLowerCase().includes('date') || String(c).toLowerCase().includes('amount')));
+        if (hIdx < 0) hIdx = 0;
+        const hdr = rows[hIdx].map(c => String(c).toLowerCase().trim());
+
+        const col = {
+          date: hdr.findIndex(h => h.includes('date')),
+          co: hdr.findIndex(h => h.includes('company')),
+          amt: hdr.findIndex(h => h.includes('amount') || h.includes('paid')),
+          type: hdr.findIndex(h => h === 'cash' || h.includes('type')),
+          chq: hdr.findIndex(h => h.includes('chq') || h.includes('cheque') || h.includes('check')),
+          desc: hdr.findIndex(h => h.includes('desc'))
+        };
+
+        for (let i = hIdx + 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || r.every(c => c === '')) continue;
+          const rawAmt = col.amt >= 0 ? r[col.amt] : '';
+          const amt = parseFloat(rawAmt);
+          if (isNaN(amt) || amt <= 0) continue;
+
+          const co = col.co >= 0 && r[col.co] ? String(r[col.co]).trim() : sn;
+          if (!co || ['TOTAL','GRAND TOTAL'].includes(co.toUpperCase())) continue;
+
+          let type = col.type >= 0 ? String(r[col.type] || '').trim().toUpperCase() : 'CASH';
+          if (type.startsWith('CHQ') || type.startsWith('CHEQ') || type.startsWith('CHECK')) type = 'CHEQUE';
+          else type = 'CASH';
+
+          entries.push({
+            id: nextId++,
+            date: parseIsoDate(col.date >= 0 ? r[col.date] : ''),
+            co,
+            amt,
+            type,
+            chq: col.chq >= 0 ? String(r[col.chq] || '').trim() : '',
+            desc: col.desc >= 0 ? String(r[col.desc] || '').trim() : ''
+          });
+          count++;
+        }
+      });
+      render();
+      toast(count > 0 ? `Imported ${count} entries` : 'No valid rows found', count === 0);
+    } catch (e) {
+      console.error(e);
+      toast('Error reading file — check format', true);
+    }
+    $('fileInput').value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+$('fileInput').addEventListener('change', e => { if (e.target.files.length) handleFile(e.target.files[0]); });
+const dz = $('dropZone');
+['dragover','dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+['dragleave','dragend','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+dz.addEventListener('drop', e => { if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
+
+/* init */
+render();
+</script>
+</body>
+</html>
+HTMLEOF
+echo "Done"
